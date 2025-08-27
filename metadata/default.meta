@@ -1,0 +1,30 @@
+#
+# Metadata Configuration
+#
+
+[]
+access = read : [ * ], write : [ admin, power ]
+
+[views]
+access = read : [ * ], write : [ admin, power ]
+
+[macros]
+access = read : [ * ], write : [ admin, power ]
+
+[savedsearches]
+access = read : [ * ], write : [ admin, power ]
+
+[transforms]
+access = read : [ * ], write : [ admin, power ]
+
+[eventtypes]
+access = read : [ * ], write : [ admin, power ]
+
+[tags]
+access = read : [ * ], write : [ admin, power ]
+
+[props]
+access = read : [ * ], write : [ admin, power ]
+
+[commands]
+access = read : [ * ], write : [ admin, power ]

@@ -1,0 +1,310 @@
+<dashboard version="1.1" theme="light">
+  <label>Cisco CUCM Monitoring</label>
+  <description>Cisco Unified Communications Manager performance monitoring and call analytics</description>
+  
+  <row>
+    <panel>
+      <title>CUCM System Health</title>
+      <single>
+        <search>
+          <query>
+            `cucm_base_search` earliest=-15m
+            | stats 
+                avg(cpu_usage) as avg_cpu,
+                avg(memory_usage) as avg_memory,
+                avg(call_failure_rate) as avg_failure_rate
+            | eval system_health = case(
+                `cucm_health_threshold`, 40,
+                avg_cpu > 60 OR avg_memory > 70, 70,
+                1=1, 95
+              )
+            | eval status = `unified_health_score`
+          </query>
+          <earliest>-15m</earliest>
+          <latest>now</latest>
+          <refresh>30s</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="colorBy">value</option>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x65A637","0x6DB7C6","0xF7BC38","0xF58F39","0xD93F3C"]</option>
+        <option name="rangeValues">[50,70,85,95]</option>
+        <option name="underLabel">CUCM Health Score</option>
+        <option name="unit">%</option>
+      </single>
+    </panel>
+    
+    <panel>
+      <title>Active Calls</title>
+      <single>
+        <search>
+          <query>
+            `cucm_base_search` data_type="call_statistics" earliest=-5m
+            | stats latest(active_calls) as current_calls
+          </query>
+          <earliest>-5m</earliest>
+          <latest>now</latest>
+          <refresh>30s</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="underLabel">Current Active Calls</option>
+      </single>
+    </panel>
+    
+    <panel>
+      <title>Registered Devices</title>
+      <single>
+        <search>
+          <query>
+            `cucm_base_search` data_type="device_status" earliest=-10m
+            | where device_status="Registered" OR device_status="active"
+            | stats dc(device_name) as registered_devices
+          </query>
+          <earliest>-10m</earliest>
+          <latest>now</latest>
+          <refresh>1m</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="underLabel">Registered Devices</option>
+      </single>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>System Performance Metrics</title>
+      <chart>
+        <search>
+          <query>
+            `cucm_base_search` data_type="performance_counter" earliest=-4h
+            | timechart span=15m 
+                avg(cpu_usage) as "CPU Usage (%)",
+                avg(memory_usage) as "Memory Usage (%)",
+                avg(disk_usage) as "Disk Usage (%)"
+          </query>
+          <earliest>-4h</earliest>
+          <latest>now</latest>
+          <refresh>2m</refresh>
+        </search>
+        <option name="charting.chart">line</option>
+        <option name="charting.axisTitleX.text">Time</option>
+        <option name="charting.axisTitleY.text">Usage Percentage</option>
+        <option name="charting.legend.placement">bottom</option>
+        <option name="charting.seriesColors">[0x3498db,0xe74c3c,0xf39c12]</option>
+      </chart>
+    </panel>
+    
+    <panel>
+      <title>Call Processing Statistics</title>
+      <chart>
+        <search>
+          <query>
+            `cucm_base_search` data_type="call_statistics" earliest=-2h
+            | timechart span=10m 
+                avg(attempted_calls) as "Attempted Calls",
+                avg(completed_calls) as "Completed Calls",
+                avg(active_calls) as "Active Calls"
+          </query>
+          <earliest>-2h</earliest>
+          <latest>now</latest>
+          <refresh>1m</refresh>
+        </search>
+        <option name="charting.chart">area</option>
+        <option name="charting.axisTitleX.text">Time</option>
+        <option name="charting.axisTitleY.text">Call Count</option>
+        <option name="charting.legend.placement">bottom</option>
+      </chart>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Call Success Rate Trend</title>
+      <chart>
+        <search>
+          <query>
+            `cucm_base_search` data_type="call_statistics" earliest=-8h
+            | eval success_rate = if(attempted_calls > 0, (completed_calls/attempted_calls)*100, 100)
+            | timechart span=30m avg(success_rate) as "Call Success Rate (%)"
+          </query>
+          <earliest>-8h</earliest>
+          <latest>now</latest>
+          <refresh>5m</refresh>
+        </search>
+        <option name="charting.chart">line</option>
+        <option name="charting.axisTitleX.text">Time</option>
+        <option name="charting.axisTitleY.text">Success Rate (%)</option>
+        <option name="charting.axisY.minimumNumber">0</option>
+        <option name="charting.axisY.maximumNumber">100</option>
+      </chart>
+    </panel>
+    
+    <panel>
+      <title>Server Performance by Host</title>
+      <table>
+        <search>
+          <query>
+            `cucm_base_search` data_type="performance_counter" earliest=-30m
+            | stats 
+                latest(cpu_usage) as cpu_usage,
+                latest(memory_usage) as memory_usage,
+                latest(disk_usage) as disk_usage,
+                count as counter_count
+              by server_name
+            | eval 
+                cpu_usage = round(cpu_usage, 1),
+                memory_usage = round(memory_usage, 1),
+                disk_usage = round(disk_usage, 1)
+            | eval overall_status = case(
+                cpu_usage > 80 OR memory_usage > 85, "Critical",
+                cpu_usage > 60 OR memory_usage > 70, "Warning",
+                1=1, "Normal"
+              )
+            | sort -cpu_usage
+          </query>
+          <earliest>-30m</earliest>
+          <latest>now</latest>
+          <refresh>2m</refresh>
+        </search>
+        <option name="drilldown">cell</option>
+        <format type="color" field="overall_status">
+          <colorPalette type="map">{"Normal":"#65A637","Warning":"#F7BC38","Critical":"#D93F3C"}</colorPalette>
+        </format>
+        <format type="color" field="cpu_usage">
+          <colorPalette type="list">[#65A637,#F7BC38,#F58F39,#D93F3C]</colorPalette>
+          <scale type="threshold">60,75,90</scale>
+        </format>
+      </table>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Device Registration Status</title>
+      <chart>
+        <search>
+          <query>
+            `cucm_base_search` data_type="device_status" earliest=-1h
+            | eval registration_status = case(
+                device_status="Registered" OR device_status="active", "Registered",
+                device_status="Unregistered" OR device_status="inactive", "Unregistered",
+                1=1, "Unknown"
+              )
+            | timechart span=10m count by registration_status
+          </query>
+          <earliest>-1h</earliest>
+          <latest>now</latest>
+          <refresh>3m</refresh>
+        </search>
+        <option name="charting.chart">area</option>
+        <option name="charting.chart.stackMode">stacked</option>
+        <option name="charting.axisTitleX.text">Time</option>
+        <option name="charting.axisTitleY.text">Device Count</option>
+        <option name="charting.seriesColors">[0x65A637,0xD93F3C,0xF7BC38]</option>
+      </chart>
+    </panel>
+    
+    <panel>
+      <title>Device Types Distribution</title>
+      <chart>
+        <search>
+          <query>
+            `cucm_base_search` data_type="device_status" earliest=-1h
+            | stats count by device_model
+            | sort -count
+            | head 10
+          </query>
+          <earliest>-1h</earliest>
+          <latest>now</latest>
+          <refresh>5m</refresh>
+        </search>
+        <option name="charting.chart">pie</option>
+        <option name="charting.legend.placement">right</option>
+      </chart>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Critical Performance Issues</title>
+      <table>
+        <search>
+          <query>
+            `cucm_base_search` earliest=-2h
+            | where `cucm_health_threshold`
+            | sort -_time
+            | head 25
+            | table _time, server_name, data_type, cpu_usage, memory_usage, call_failure_rate, counter_name, counter_value
+          </query>
+          <earliest>-2h</earliest>
+          <latest>now</latest>
+          <refresh>2m</refresh>
+        </search>
+        <option name="drilldown">cell</option>
+        <format type="color" field="cpu_usage">
+          <colorPalette type="list">[#65A637,#F7BC38,#F58F39,#D93F3C]</colorPalette>
+          <scale type="threshold">60,75,90</scale>
+        </format>
+      </table>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Service Status Overview</title>
+      <table>
+        <search>
+          <query>
+            `cucm_base_search` data_type="service_status" earliest=-30m
+            | stats 
+                latest(service_status) as status,
+                latest(api_response_time) as response_time,
+                count as health_checks
+              by server_name
+            | eval status = if(isnull(status), "Unknown", status)
+            | table server_name, status, response_time, health_checks
+          </query>
+          <earliest>-30m</earliest>
+          <latest>now</latest>
+          <refresh>2m</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <format type="color" field="status">
+          <colorPalette type="map">{"active":"#65A637","inactive":"#D93F3C","Unknown":"#F7BC38"}</colorPalette>
+        </format>
+      </table>
+    </panel>
+    
+    <panel>
+      <title>API Collection Health</title>
+      <table>
+        <search>
+          <query>
+            `cucm_base_search` earliest=-30m
+            | stats 
+                latest(_time) as last_update,
+                count as total_records,
+                dc(data_type) as data_types,
+                sum(eval(if(log_level="ERROR", 1, 0))) as errors
+              by sourcetype, server_name
+            | eval minutes_ago = round((now() - last_update)/60, 1)
+            | eval status = case(
+                errors > 0, "Errors",
+                minutes_ago > 15, "Stale",
+                minutes_ago > 10, "Delayed", 
+                1=1, "Current"
+              )
+            | table sourcetype, server_name, status, minutes_ago, total_records, data_types, errors
+          </query>
+          <earliest>-30m</earliest>
+          <latest>now</latest>
+          <refresh>2m</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <format type="color" field="status">
+          <colorPalette type="map">{"Current":"#65A637","Delayed":"#F7BC38","Errors":"#F58F39","Stale":"#D93F3C"}</colorPalette>
+        </format>
+      </table>
+    </panel>
+  </row>
+</dashboard>

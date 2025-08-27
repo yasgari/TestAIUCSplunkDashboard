@@ -1,0 +1,260 @@
+<dashboard version="1.1" theme="light">
+  <label>Microsoft Teams Monitoring</label>
+  <description>FedRAMP-compliant Microsoft Teams call quality and meeting analytics</description>
+  
+  <row>
+    <panel>
+      <title>Teams Service Health Overview</title>
+      <single>
+        <search>
+          <query>
+            `teams_base_search` earliest=-15m
+            | stats latest(overall_health) as health
+            | eval health = if(isnull(health), 95, health)
+            | eval status = `unified_health_score`
+          </query>
+          <earliest>-15m</earliest>
+          <latest>now</latest>
+          <refresh>30s</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="colorBy">value</option>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x65A637","0x6DB7C6","0xF7BC38","0xF58F39","0xD93F3C"]</option>
+        <option name="rangeValues">[50,70,85,95]</option>
+        <option name="underLabel">Teams Health Score</option>
+        <option name="unit">%</option>
+      </single>
+    </panel>
+    
+    <panel>
+      <title>Active Calls</title>
+      <single>
+        <search>
+          <query>
+            `teams_base_search` earliest=-5m
+            | where isnotnull(call_id)
+            | stats dc(call_id) as active_calls
+          </query>
+          <earliest>-5m</earliest>
+          <latest>now</latest>
+          <refresh>30s</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="underLabel">Active Calls</option>
+      </single>
+    </panel>
+    
+    <panel>
+      <title>Call Quality Status</title>
+      <single>
+        <search>
+          <query>
+            `teams_base_search` earliest=-15m
+            | eval quality = case(
+                `teams_call_quality_threshold`, "Poor",
+                average_audio_degradation > 0.5, "Fair",
+                1=1, "Good"
+              )
+            | stats count by quality
+            | eval quality_score = case(
+                quality="Good", 100,
+                quality="Fair", 70,
+                quality="Poor", 30
+              )
+            | stats avg(quality_score) as avg_quality
+          </query>
+          <earliest>-15m</earliest>
+          <latest>now</latest>
+          <refresh>1m</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="colorBy">value</option>
+        <option name="rangeColors">["0xD93F3C","0xF58F39","0xF7BC38","0x65A637"]</option>
+        <option name="rangeValues">[40,60,80]</option>
+        <option name="underLabel">Average Call Quality</option>
+        <option name="unit">%</option>
+      </single>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Call Quality Metrics Over Time</title>
+      <chart>
+        <search>
+          <query>
+            `teams_base_search` earliest=-4h
+            | eval quality_category = case(
+                `teams_call_quality_threshold`, "Poor",
+                average_audio_degradation > 0.5, "Fair",
+                1=1, "Good"
+              )
+            | timechart span=10m count by quality_category
+          </query>
+          <earliest>-4h</earliest>
+          <latest>now</latest>
+          <refresh>2m</refresh>
+        </search>
+        <option name="charting.chart">column</option>
+        <option name="charting.chart.stackMode">stacked</option>
+        <option name="charting.axisTitleX.text">Time</option>
+        <option name="charting.axisTitleY.text">Number of Calls</option>
+        <option name="charting.legend.placement">bottom</option>
+        <option name="charting.seriesColors">[0x65A637,0xF7BC38,0xD93F3C]</option>
+      </chart>
+    </panel>
+    
+    <panel>
+      <title>Audio Quality Metrics</title>
+      <chart>
+        <search>
+          <query>
+            `teams_base_search` earliest=-2h
+            | timechart span=5m 
+                avg(average_audio_degradation) as "Avg Audio Degradation",
+                avg(packet_loss_rate) as "Avg Packet Loss",
+                avg(round_trip_time) as "Avg Round Trip Time"
+          </query>
+          <earliest>-2h</earliest>
+          <latest>now</latest>
+          <refresh>1m</refresh>
+        </search>
+        <option name="charting.chart">line</option>
+        <option name="charting.axisTitleX.text">Time</option>
+        <option name="charting.axisTitleY.text">Degradation / Loss / RTT</option>
+        <option name="charting.legend.placement">bottom</option>
+      </chart>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Meeting Analytics</title>
+      <chart>
+        <search>
+          <query>
+            `teams_base_search` meeting_type="online_meeting" earliest=-8h
+            | timechart span=30m 
+                count as "Total Meetings",
+                avg(participant_count) as "Avg Participants"
+          </query>
+          <earliest>-8h</earliest>
+          <latest>now</latest>
+          <refresh>5m</refresh>
+        </search>
+        <option name="charting.chart">line</option>
+        <option name="charting.axisTitleX.text">Time</option>
+        <option name="charting.axisTitleY.text">Count / Participants</option>
+        <option name="charting.axisY2.enabled">true</option>
+        <option name="charting.legend.placement">bottom</option>
+      </chart>
+    </panel>
+    
+    <panel>
+      <title>Call Distribution by Type</title>
+      <chart>
+        <search>
+          <query>
+            `teams_base_search` earliest=-24h
+            | stats count by call_type
+            | sort -count
+          </query>
+          <earliest>-24h</earliest>
+          <latest>now</latest>
+          <refresh>10m</refresh>
+        </search>
+        <option name="charting.chart">pie</option>
+        <option name="charting.legend.placement">right</option>
+      </chart>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Poor Quality Calls - Details</title>
+      <table>
+        <search>
+          <query>
+            `teams_base_search` earliest=-1h
+            | where `teams_call_quality_threshold`
+            | eval duration_minutes = round((strptime(end_time, "%Y-%m-%dT%H:%M:%S.%3NZ") - strptime(start_time, "%Y-%m-%dT%H:%M:%S.%3NZ"))/60, 1)
+            | sort -_time
+            | head 50
+            | table _time, call_id, call_type, duration_minutes, average_audio_degradation, packet_loss_rate, round_trip_time
+          </query>
+          <earliest>-1h</earliest>
+          <latest>now</latest>
+          <refresh>2m</refresh>
+        </search>
+        <option name="drilldown">cell</option>
+        <option name="refresh.display">progressbar</option>
+        <format type="color" field="average_audio_degradation">
+          <colorPalette type="list">[#65A637,#F7BC38,#D93F3C]</colorPalette>
+          <scale type="threshold">0.5,1.0</scale>
+        </format>
+      </table>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>FedRAMP Compliance Metrics</title>
+      <table>
+        <search>
+          <query>
+            `teams_base_search` earliest=-1h
+            | stats 
+                count as total_events,
+                sum(eval(if(environment="gcchigh", 1, 0))) as fedramp_events,
+                sum(eval(if(fedramp_authorized="true", 1, 0))) as authorized_events
+            | eval 
+                fedramp_compliance = round((fedramp_events/total_events)*100, 2),
+                authorization_compliance = round((authorized_events/total_events)*100, 2)
+            | table total_events, fedramp_events, fedramp_compliance, authorization_compliance
+          </query>
+          <earliest>-1h</earliest>
+          <latest>now</latest>
+          <refresh>5m</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <format type="color" field="fedramp_compliance">
+          <colorPalette type="list">[#D93F3C,#F58F39,#F7BC38,#65A637]</colorPalette>
+          <scale type="threshold">90,95,99</scale>
+        </format>
+      </table>
+    </panel>
+    
+    <panel>
+      <title>API Collection Status</title>
+      <table>
+        <search>
+          <query>
+            `teams_base_search` earliest=-30m
+            | stats 
+                latest(_time) as last_collection,
+                count as events_collected,
+                sum(eval(if(log_level="ERROR", 1, 0))) as errors
+            by sourcetype
+            | eval 
+                minutes_ago = round((now() - last_collection)/60, 1),
+                collection_status = case(
+                    minutes_ago > 15, "Stale",
+                    minutes_ago > 10, "Delayed",
+                    errors > 0, "Errors",
+                    1=1, "Active"
+                )
+            | table sourcetype, collection_status, minutes_ago, events_collected, errors
+          </query>
+          <earliest>-30m</earliest>
+          <latest>now</latest>
+          <refresh>2m</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <format type="color" field="collection_status">
+          <colorPalette type="map">{"Active":"#65A637","Delayed":"#F7BC38","Errors":"#F58F39","Stale":"#D93F3C"}</colorPalette>
+        </format>
+      </table>
+    </panel>
+  </row>
+</dashboard>

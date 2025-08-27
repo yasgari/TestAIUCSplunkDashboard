@@ -1,0 +1,315 @@
+<dashboard version="1.1" theme="light">
+  <label>ThousandEyes Network Monitoring</label>
+  <description>Network visibility and performance monitoring with ThousandEyes integration</description>
+  
+  <row>
+    <panel>
+      <title>Network Health Overview</title>
+      <single>
+        <search>
+          <query>
+            `thousandeyes_base_search` earliest=-15m
+            | stats avg(response_time) as avg_response, avg(loss) as avg_loss
+            | eval network_health = case(
+                avg_response > 100 OR avg_loss > 0.01, 60,
+                avg_response > 50 OR avg_loss > 0.005, 80,
+                1=1, 95
+              )
+            | eval status = `unified_health_score`
+          </query>
+          <earliest>-15m</earliest>
+          <latest>now</latest>
+          <refresh>30s</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="colorBy">value</option>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x65A637","0x6DB7C6","0xF7BC38","0xF58F39","0xD93F3C"]</option>
+        <option name="rangeValues">[50,70,85,95]</option>
+        <option name="underLabel">Network Health Score</option>
+        <option name="unit">%</option>
+      </single>
+    </panel>
+    
+    <panel>
+      <title>Active Tests</title>
+      <single>
+        <search>
+          <query>
+            `thousandeyes_base_search` data_type="*test_result" earliest=-10m
+            | stats dc(test_id) as active_tests
+          </query>
+          <earliest>-10m</earliest>
+          <latest>now</latest>
+          <refresh>1m</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="underLabel">Active Tests</option>
+      </single>
+    </panel>
+    
+    <panel>
+      <title>Active Alerts</title>
+      <single>
+        <search>
+          <query>
+            `thousandeyes_base_search` data_type="alert" earliest=-1h
+            | where isnull(date_end)
+            | stats dc(alert_id) as active_alerts
+          </query>
+          <earliest>-1h</earliest>
+          <latest>now</latest>
+          <refresh>30s</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="colorBy">value</option>
+        <option name="rangeColors">["0x65A637","0xF7BC38","0xF58F39","0xD93F3C"]</option>
+        <option name="rangeValues">[0,3,10]</option>
+        <option name="underLabel">Active Alerts</option>
+      </single>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Network Performance Trends</title>
+      <chart>
+        <search>
+          <query>
+            `thousandeyes_base_search` data_type="*test_result" earliest=-4h
+            | timechart span=10m 
+                avg(response_time) as "Avg Response Time (ms)",
+                avg(latency) as "Avg Latency (ms)",
+                avg(loss) as "Avg Packet Loss (%)"
+            | eval "Avg Packet Loss (%)" = 'Avg Packet Loss (%)'*100
+          </query>
+          <earliest>-4h</earliest>
+          <latest>now</latest>
+          <refresh>2m</refresh>
+        </search>
+        <option name="charting.chart">line</option>
+        <option name="charting.axisTitleX.text">Time</option>
+        <option name="charting.axisTitleY.text">Response Time / Latency (ms)</option>
+        <option name="charting.axisY2.enabled">true</option>
+        <option name="charting.legend.placement">bottom</option>
+      </chart>
+    </panel>
+    
+    <panel>
+      <title>Test Performance by Type</title>
+      <chart>
+        <search>
+          <query>
+            `thousandeyes_base_search` data_type="*test_result" earliest=-2h
+            | eval performance_status = case(
+                `thousandeyes_alert_threshold`, "Poor",
+                response_time > 50 OR latency > 50, "Fair",
+                1=1, "Good"
+              )
+            | timechart span=15m count by performance_status
+          </query>
+          <earliest>-2h</earliest>
+          <latest>now</latest>
+          <refresh>2m</refresh>
+        </search>
+        <option name="charting.chart">area</option>
+        <option name="charting.chart.stackMode">stacked</option>
+        <option name="charting.axisTitleX.text">Time</option>
+        <option name="charting.axisTitleY.text">Test Count</option>
+        <option name="charting.seriesColors">[0x65A637,0xF7BC38,0xD93F3C]</option>
+      </chart>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Geographic Performance Distribution</title>
+      <table>
+        <search>
+          <query>
+            `thousandeyes_base_search` data_type="*test_result" earliest=-1h
+            | stats 
+                avg(response_time) as avg_response,
+                avg(latency) as avg_latency,
+                avg(loss) as avg_loss,
+                count as test_count
+              by country_id, agent_name
+            | eval 
+                avg_response = round(avg_response, 1),
+                avg_latency = round(avg_latency, 1),
+                avg_loss = round(avg_loss*100, 3)
+            | sort -avg_response
+            | head 20
+          </query>
+          <earliest>-1h</earliest>
+          <latest>now</latest>
+          <refresh>5m</refresh>
+        </search>
+        <option name="drilldown">cell</option>
+        <format type="color" field="avg_response">
+          <colorPalette type="list">[#65A637,#F7BC38,#F58F39,#D93F3C]</colorPalette>
+          <scale type="threshold">50,100,200</scale>
+        </format>
+      </table>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Web Test Performance</title>
+      <chart>
+        <search>
+          <query>
+            `thousandeyes_base_search` data_type="web_test_result" earliest=-8h
+            | timechart span=30m 
+                avg(dns_time) as "DNS Time",
+                avg(connect_time) as "Connect Time",
+                avg(ssl_time) as "SSL Time",
+                avg(wait_time) as "Wait Time",
+                avg(receive_time) as "Receive Time"
+          </query>
+          <earliest>-8h</earliest>
+          <latest>now</latest>
+          <refresh>5m</refresh>
+        </search>
+        <option name="charting.chart">area</option>
+        <option name="charting.chart.stackMode">stacked</option>
+        <option name="charting.axisTitleX.text">Time</option>
+        <option name="charting.axisTitleY.text">Time (ms)</option>
+        <option name="charting.legend.placement">bottom</option>
+      </chart>
+    </panel>
+    
+    <panel>
+      <title>Network Test Jitter and Loss</title>
+      <chart>
+        <search>
+          <query>
+            `thousandeyes_base_search` data_type="network_test_result" earliest=-4h
+            | timechart span=15m 
+                avg(jitter) as "Avg Jitter (ms)",
+                avg(loss) as "Avg Packet Loss (%)"
+            | eval "Avg Packet Loss (%)" = 'Avg Packet Loss (%)'*100
+          </query>
+          <earliest>-4h</earliest>
+          <latest>now</latest>
+          <refresh>3m</refresh>
+        </search>
+        <option name="charting.chart">line</option>
+        <option name="charting.axisTitleX.text">Time</option>
+        <option name="charting.axisTitleY.text">Jitter (ms)</option>
+        <option name="charting.axisY2.enabled">true</option>
+      </chart>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Recent Alerts</title>
+      <table>
+        <search>
+          <query>
+            `thousandeyes_base_search` data_type="alert" earliest=-24h
+            | eval duration = if(isnull(date_end), "Ongoing", tostring(strptime(date_end, "%Y-%m-%d %H:%M:%S") - strptime(date_start, "%Y-%m-%d %H:%M:%S"), "duration"))
+            | sort -_time
+            | head 20
+            | table _time, alert_type, rule_name, test_name, violation_count, duration, permalink
+          </query>
+          <earliest>-24h</earliest>
+          <latest>now</latest>
+          <refresh>2m</refresh>
+        </search>
+        <option name="drilldown">cell</option>
+        <format type="color" field="violation_count">
+          <colorPalette type="list">[#65A637,#F7BC38,#F58F39,#D93F3C]</colorPalette>
+          <scale type="threshold">5,15,30</scale>
+        </format>
+      </table>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Poor Performance Tests</title>
+      <table>
+        <search>
+          <query>
+            `thousandeyes_base_search` data_type="*test_result" earliest=-2h
+            | where `thousandeyes_alert_threshold`
+            | sort -_time
+            | head 30
+            | table _time, test_name, test_type, agent_name, response_time, latency, loss, jitter
+          </query>
+          <earliest>-2h</earliest>
+          <latest>now</latest>
+          <refresh>3m</refresh>
+        </search>
+        <option name="drilldown">cell</option>
+        <format type="color" field="response_time">
+          <colorPalette type="list">[#65A637,#F7BC38,#F58F39,#D93F3C]</colorPalette>
+          <scale type="threshold">50,100,200</scale>
+        </format>
+      </table>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Agent Status</title>
+      <table>
+        <search>
+          <query>
+            `thousandeyes_base_search` data_type="agent_status" earliest=-30m
+            | stats 
+                latest(enabled) as enabled,
+                latest(last_seen) as last_seen,
+                latest(location) as location,
+                latest(public_ip) as public_ip
+              by agent_name, agent_type
+            | eval status = if(enabled=true, "Enabled", "Disabled")
+            | table agent_name, agent_type, status, location, public_ip, last_seen
+          </query>
+          <earliest>-30m</earliest>
+          <latest>now</latest>
+          <refresh>5m</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <format type="color" field="status">
+          <colorPalette type="map">{"Enabled":"#65A637","Disabled":"#D93F3C"}</colorPalette>
+        </format>
+      </table>
+    </panel>
+    
+    <panel>
+      <title>Data Collection Health</title>
+      <table>
+        <search>
+          <query>
+            `thousandeyes_base_search` earliest=-30m
+            | stats 
+                latest(_time) as last_update,
+                count as total_records,
+                dc(data_type) as data_types,
+                sum(eval(if(log_level="ERROR", 1, 0))) as errors
+              by sourcetype
+            | eval minutes_ago = round((now() - last_update)/60, 1)
+            | eval status = case(
+                errors > 0, "Errors",
+                minutes_ago > 15, "Stale",
+                minutes_ago > 10, "Delayed", 
+                1=1, "Current"
+              )
+            | table sourcetype, status, minutes_ago, total_records, data_types, errors
+          </query>
+          <earliest>-30m</earliest>
+          <latest>now</latest>
+          <refresh>2m</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <format type="color" field="status">
+          <colorPalette type="map">{"Current":"#65A637","Delayed":"#F7BC38","Errors":"#F58F39","Stale":"#D93F3C"}</colorPalette>
+        </format>
+      </table>
+    </panel>
+  </row>
+</dashboard>

@@ -1,0 +1,280 @@
+<dashboard version="1.1" theme="light">
+  <label>Cisco Webex Monitoring</label>
+  <description>FedRAMP-compliant Webex Control Hub device health and meeting analytics</description>
+  
+  <row>
+    <panel>
+      <title>Webex Service Health</title>
+      <single>
+        <search>
+          <query>
+            `webex_base_search` earliest=-15m
+            | stats latest(overall_health) as health
+            | eval health = if(isnull(health), 92, health)
+            | eval status = `unified_health_score`
+          </query>
+          <earliest>-15m</earliest>
+          <latest>now</latest>
+          <refresh>30s</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="colorBy">value</option>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x65A637","0x6DB7C6","0xF7BC38","0xF58F39","0xD93F3C"]</option>
+        <option name="rangeValues">[50,70,85,95]</option>
+        <option name="underLabel">Webex Health Score</option>
+        <option name="unit">%</option>
+      </single>
+    </panel>
+    
+    <panel>
+      <title>Connected Devices</title>
+      <single>
+        <search>
+          <query>
+            `webex_base_search` data_type="device_health" earliest=-10m
+            | where connection_status="connected"
+            | stats dc(device_id) as connected_devices
+          </query>
+          <earliest>-10m</earliest>
+          <latest>now</latest>
+          <refresh>1m</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="underLabel">Connected Devices</option>
+      </single>
+    </panel>
+    
+    <panel>
+      <title>Active Meetings</title>
+      <single>
+        <search>
+          <query>
+            `webex_base_search` data_type="meeting_metrics" earliest=-5m
+            | where isnotnull(meeting_id)
+            | stats dc(meeting_id) as active_meetings
+          </query>
+          <earliest>-5m</earliest>
+          <latest>now</latest>
+          <refresh>30s</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="underLabel">Active Meetings</option>
+      </single>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Device Health Status</title>
+      <chart>
+        <search>
+          <query>
+            `webex_base_search` data_type="device_health" earliest=-4h
+            | eval health_status = case(
+                cpu_usage > 80 OR memory_usage > 85, "Critical",
+                cpu_usage > 60 OR memory_usage > 70, "Warning",
+                connection_status!="connected", "Disconnected",
+                1=1, "Normal"
+              )
+            | timechart span=15m count by health_status
+          </query>
+          <earliest>-4h</earliest>
+          <latest>now</latest>
+          <refresh>2m</refresh>
+        </search>
+        <option name="charting.chart">area</option>
+        <option name="charting.chart.stackMode">stacked</option>
+        <option name="charting.axisTitleX.text">Time</option>
+        <option name="charting.axisTitleY.text">Device Count</option>
+        <option name="charting.seriesColors">[0x65A637,0xF7BC38,0xF58F39,0xD93F3C]</option>
+      </chart>
+    </panel>
+    
+    <panel>
+      <title>Meeting Performance Metrics</title>
+      <chart>
+        <search>
+          <query>
+            `webex_base_search` data_type="meeting_metrics" earliest=-2h
+            | timechart span=10m 
+                avg(meeting_join_time) as "Avg Join Time (s)",
+                avg(audio_quality_score) as "Avg Audio Quality",
+                avg(video_quality_score) as "Avg Video Quality"
+          </query>
+          <earliest>-2h</earliest>
+          <latest>now</latest>
+          <refresh>2m</refresh>
+        </search>
+        <option name="charting.chart">line</option>
+        <option name="charting.axisTitleX.text">Time</option>
+        <option name="charting.axisTitleY.text">Performance Metrics</option>
+        <option name="charting.legend.placement">bottom</option>
+      </chart>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Device Types Distribution</title>
+      <chart>
+        <search>
+          <query>
+            `webex_base_search` data_type="device_health" earliest=-1h
+            | stats count by device_type
+            | sort -count
+          </query>
+          <earliest>-1h</earliest>
+          <latest>now</latest>
+          <refresh>5m</refresh>
+        </search>
+        <option name="charting.chart">pie</option>
+        <option name="charting.legend.placement">right</option>
+      </chart>
+    </panel>
+    
+    <panel>
+      <title>Calling Analytics</title>
+      <chart>
+        <search>
+          <query>
+            `webex_base_search` data_type="calling_analytics" earliest=-8h
+            | eval call_success = if(release_reason="Normal", 1, 0)
+            | timechart span=30m 
+                count as "Total Calls",
+                sum(call_success) as "Successful Calls"
+            | eval success_rate = round((Successful_Calls/Total_Calls)*100, 1)
+          </query>
+          <earliest>-8h</earliest>
+          <latest>now</latest>
+          <refresh>5m</refresh>
+        </search>
+        <option name="charting.chart">line</option>
+        <option name="charting.axisTitleX.text">Time</option>
+        <option name="charting.axisTitleY.text">Call Count</option>
+        <option name="charting.axisY2.enabled">true</option>
+      </chart>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Device Performance Details</title>
+      <table>
+        <search>
+          <query>
+            `webex_base_search` data_type="device_health" earliest=-30m
+            | where cpu_usage > 50 OR memory_usage > 60
+            | stats 
+                latest(cpu_usage) as cpu_usage,
+                latest(memory_usage) as memory_usage,
+                latest(temperature) as temperature,
+                latest(connection_status) as status
+              by device_name, device_type
+            | eval 
+                cpu_usage = round(cpu_usage, 1),
+                memory_usage = round(memory_usage, 1)
+            | sort -cpu_usage
+          </query>
+          <earliest>-30m</earliest>
+          <latest>now</latest>
+          <refresh>2m</refresh>
+        </search>
+        <option name="drilldown">cell</option>
+        <format type="color" field="cpu_usage">
+          <colorPalette type="list">[#65A637,#F7BC38,#F58F39,#D93F3C]</colorPalette>
+          <scale type="threshold">60,75,90</scale>
+        </format>
+        <format type="color" field="memory_usage">
+          <colorPalette type="list">[#65A637,#F7BC38,#F58F39,#D93F3C]</colorPalette>
+          <scale type="threshold">70,80,90</scale>
+        </format>
+      </table>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Poor Performance Meetings</title>
+      <table>
+        <search>
+          <query>
+            `webex_base_search` data_type="meeting_metrics" earliest=-2h
+            | where `webex_performance_threshold`
+            | eval duration_minutes = round(duration/60, 1)
+            | sort -_time
+            | head 25
+            | table _time, meeting_number, title, host_email, participant_count, meeting_join_time, audio_quality_score, video_quality_score, duration_minutes
+          </query>
+          <earliest>-2h</earliest>
+          <latest>now</latest>
+          <refresh>3m</refresh>
+        </search>
+        <option name="drilldown">cell</option>
+        <format type="color" field="audio_quality_score">
+          <colorPalette type="list">[#D93F3C,#F58F39,#F7BC38,#65A637]</colorPalette>
+          <scale type="threshold">2,3,4</scale>
+        </format>
+      </table>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>FedRAMP Compliance Status</title>
+      <table>
+        <search>
+          <query>
+            `webex_base_search` earliest=-1h
+            | stats 
+                count as total_events,
+                sum(eval(if(environment="fedramp_moderate", 1, 0))) as fedramp_events,
+                sum(eval(if(fedramp_authorized="true", 1, 0))) as authorized_events
+            | eval 
+                fedramp_compliance = round((fedramp_events/total_events)*100, 2),
+                authorization_compliance = round((authorized_events/total_events)*100, 2)
+            | table total_events, fedramp_events, fedramp_compliance, authorization_compliance
+          </query>
+          <earliest>-1h</earliest>
+          <latest>now</latest>
+          <refresh>5m</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <format type="color" field="fedramp_compliance">
+          <colorPalette type="list">[#D93F3C,#F58F39,#F7BC38,#65A637]</colorPalette>
+          <scale type="threshold">90,95,99</scale>
+        </format>
+      </table>
+    </panel>
+    
+    <panel>
+      <title>Data Collection Health</title>
+      <table>
+        <search>
+          <query>
+            `webex_base_search` earliest=-30m
+            | stats 
+                latest(_time) as last_update,
+                count as total_records,
+                dc(data_type) as data_types
+              by sourcetype
+            | eval minutes_ago = round((now() - last_update)/60, 1)
+            | eval status = case(
+                minutes_ago > 15, "Stale",
+                minutes_ago > 10, "Delayed", 
+                1=1, "Current"
+              )
+            | table sourcetype, status, minutes_ago, total_records, data_types
+          </query>
+          <earliest>-30m</earliest>
+          <latest>now</latest>
+          <refresh>2m</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <format type="color" field="status">
+          <colorPalette type="map">{"Current":"#65A637","Delayed":"#F7BC38","Stale":"#D93F3C"}</colorPalette>
+        </format>
+      </table>
+    </panel>
+  </row>
+</dashboard>

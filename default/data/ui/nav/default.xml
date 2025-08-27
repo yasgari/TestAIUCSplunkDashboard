@@ -1,0 +1,41 @@
+<nav search_view="search" color="#1e3a8a">
+  <view name="unified_dashboard" default="true" />
+  <view name="teams_monitoring" />
+  <view name="webex_monitoring" />
+  <view name="thousandeyes_monitoring" />
+  <view name="cucm_monitoring" />
+  
+  <collection label="Platform Monitoring">
+    <view name="teams_monitoring" />
+    <view name="webex_monitoring" />
+    <view name="thousandeyes_monitoring" />
+    <view name="cucm_monitoring" />
+  </collection>
+  
+  <collection label="Search &amp; Investigate">
+    <view name="search" />
+    <saved name="Teams Call Quality Monitoring" />
+    <saved name="Webex Meeting Performance Alert" />
+    <saved name="ThousandEyes Network Performance Alert" />
+    <saved name="CUCM System Health Alert" />
+    <saved name="Unified Health Dashboard Summary" />
+    <saved name="FedRAMP Compliance Check" />
+    <saved name="Root Cause Analysis Correlation" />
+  </collection>
+  
+  <collection label="Reports &amp; Analytics">
+    <collection label="Compliance Reports">
+      <saved name="FedRAMP Compliance Check" />
+    </collection>
+    <collection label="Performance Reports">
+      <saved name="Teams Call Quality Monitoring" />
+      <saved name="Webex Meeting Performance Alert" />
+      <saved name="ThousandEyes Network Performance Alert" />
+      <saved name="CUCM System Health Alert" />
+    </collection>
+    <collection label="Health Monitoring">
+      <saved name="Unified Health Dashboard Summary" />
+      <saved name="Root Cause Analysis Correlation" />
+    </collection>
+  </collection>
+</nav>

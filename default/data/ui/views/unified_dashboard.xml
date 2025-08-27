@@ -1,0 +1,252 @@
+<dashboard version="1.1" theme="light">
+  <label>Unified Communications Health Dashboard</label>
+  <description>Enterprise-wide UC health monitoring across Teams, Webex, ThousandEyes, and CUCM</description>
+  
+  <row>
+    <panel>
+      <title>Enterprise Health Overview</title>
+      <single>
+        <search>
+          <query>
+            `uc_health_index` data_type="enterprise_health_summary" earliest=-5m
+            | stats latest(overall_health) as health by platform
+            | where platform="enterprise"
+            | eval health_status = `unified_health_score`
+            | fields health, health_status
+          </query>
+          <earliest>-5m</earliest>
+          <latest>now</latest>
+          <refresh>30s</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="colorBy">value</option>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x65A637","0x6DB7C6","0xF7BC38","0xF58F39","0xD93F3C"]</option>
+        <option name="rangeValues">[50,70,85,95]</option>
+        <option name="underLabel">Enterprise Health Score</option>
+        <option name="unit">%</option>
+      </single>
+    </panel>
+    
+    <panel>
+      <title>Platform Status Summary</title>
+      <table>
+        <search>
+          <query>
+            `uc_health_index` data_type="unified_health_summary" earliest=-5m
+            | stats latest(overall_health) as health_score, 
+                    latest(health_status) as status by platform
+            | eval health_score = round(health_score, 1)
+            | sort -health_score
+          </query>
+          <earliest>-5m</earliest>
+          <latest>now</latest>
+          <refresh>30s</refresh>
+        </search>
+        <option name="drilldown">cell</option>
+        <option name="refresh.display">progressbar</option>
+        <format type="color" field="status">
+          <colorPalette type="map">{"Excellent":"#65A637","Good":"#6DB7C6","Fair":"#F7BC38","Poor":"#F58F39","Critical":"#D93F3C"}</colorPalette>
+        </format>
+      </table>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Microsoft Teams Health Metrics</title>
+      <chart>
+        <search>
+          <query>
+            `teams_base_search` earliest=-1h
+            | eval call_quality = case(
+                `teams_call_quality_threshold`, "Poor",
+                average_audio_degradation > 0.5, "Fair",
+                1=1, "Good"
+              )
+            | timechart span=5m count by call_quality
+          </query>
+          <earliest>-1h</earliest>
+          <latest>now</latest>
+          <refresh>1m</refresh>
+        </search>
+        <option name="charting.chart">line</option>
+        <option name="charting.axisTitleX.text">Time</option>
+        <option name="charting.axisTitleY.text">Call Count</option>
+        <option name="charting.legend.placement">bottom</option>
+      </chart>
+    </panel>
+    
+    <panel>
+      <title>Webex Meeting Performance</title>
+      <chart>
+        <search>
+          <query>
+            `webex_base_search` earliest=-1h
+            | eval performance_category = case(
+                `webex_performance_threshold`, "Poor",
+                meeting_join_time > 5, "Fair",
+                1=1, "Good"
+              )
+            | timechart span=5m count by performance_category
+          </query>
+          <earliest>-1h</earliest>
+          <latest>now</latest>
+          <refresh>1m</refresh>
+        </search>
+        <option name="charting.chart">area</option>
+        <option name="charting.axisTitleX.text">Time</option>
+        <option name="charting.axisTitleY.text">Meeting Count</option>
+      </chart>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>ThousandEyes Network Health</title>
+      <chart>
+        <search>
+          <query>
+            `thousandeyes_base_search` earliest=-1h
+            | eval network_status = case(
+                `thousandeyes_alert_threshold`, "Degraded",
+                response_time > 50, "Fair",
+                1=1, "Good"
+              )
+            | timechart span=5m avg(response_time) as avg_response_time, avg(packet_loss) as avg_packet_loss
+          </query>
+          <earliest>-1h</earliest>
+          <latest>now</latest>
+          <refresh>1m</refresh>
+        </search>
+        <option name="charting.chart">line</option>
+        <option name="charting.axisTitleX.text">Time</option>
+        <option name="charting.axisTitleY.text">Response Time (ms)</option>
+        <option name="charting.axisY2.enabled">true</option>
+      </chart>
+    </panel>
+    
+    <panel>
+      <title>CUCM System Performance</title>
+      <chart>
+        <search>
+          <query>
+            `cucm_base_search` earliest=-1h
+            | eval system_status = case(
+                `cucm_health_threshold`, "Critical",
+                cpu_usage > 60 OR memory_usage > 70, "Warning",
+                1=1, "Normal"
+              )
+            | timechart span=5m avg(cpu_usage) as avg_cpu, avg(memory_usage) as avg_memory
+          </query>
+          <earliest>-1h</earliest>
+          <latest>now</latest>
+          <refresh>1m</refresh>
+        </search>
+        <option name="charting.chart">line</option>
+        <option name="charting.axisTitleX.text">Time</option>
+        <option name="charting.axisTitleY.text">Usage (%)</option>
+      </chart>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Recent Alerts and Events</title>
+      <table>
+        <search>
+          <query>
+            `uc_health_index` (log_level="ERROR" OR log_level="WARN" OR data_type="alert") earliest=-1h
+            | eval severity = case(
+                log_level="ERROR", "High",
+                log_level="WARN", "Medium",
+                1=1, "Low"
+              )
+            | sort -_time
+            | head 20
+            | table _time, platform, severity, error_message, data_type
+          </query>
+          <earliest>-1h</earliest>
+          <latest>now</latest>
+          <refresh>30s</refresh>
+        </search>
+        <option name="drilldown">cell</option>
+        <format type="color" field="severity">
+          <colorPalette type="map">{"High":"#D93F3C","Medium":"#F58F39","Low":"#F7BC38"}</colorPalette>
+        </format>
+      </table>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>Cross-Platform Correlation Events</title>
+      <table>
+        <search>
+          <query>
+            `uc_health_index` data_type="correlation_event" earliest=-4h
+            | sort -_time
+            | table _time, event_type, affected_platforms, correlation_score, description, recommended_action
+          </query>
+          <earliest>-4h</earliest>
+          <latest>now</latest>
+          <refresh>2m</refresh>
+        </search>
+        <option name="drilldown">cell</option>
+      </table>
+    </panel>
+  </row>
+  
+  <row>
+    <panel>
+      <title>FedRAMP Compliance Status</title>
+      <single>
+        <search>
+          <query>
+            `uc_health_index` earliest=-1h
+            | eval compliant = if(`fedramp_compliance_check`, 1, 0)
+            | stats count as total, sum(compliant) as compliant_count
+            | eval compliance_rate = round((compliant_count/total)*100, 2)
+            | fields compliance_rate
+          </query>
+          <earliest>-1h</earliest>
+          <latest>now</latest>
+          <refresh>5m</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="colorBy">value</option>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["#D93F3C","#F58F39","#F7BC38","#65A637"]</option>
+        <option name="rangeValues">[90,95,99]</option>
+        <option name="underLabel">FedRAMP Compliance Rate</option>
+        <option name="unit">%</option>
+      </single>
+    </panel>
+    
+    <panel>
+      <title>Data Collection Status</title>
+      <table>
+        <search>
+          <query>
+            `uc_health_index` earliest=-15m
+            | stats latest(_time) as last_seen, count as event_count by platform, sourcetype
+            | eval minutes_ago = round((now() - last_seen)/60, 1)
+            | eval status = case(
+                minutes_ago > 10, "Stale",
+                minutes_ago > 5, "Delayed",
+                1=1, "Current"
+              )
+            | sort platform
+          </query>
+          <earliest>-15m</earliest>
+          <latest>now</latest>
+          <refresh>1m</refresh>
+        </search>
+        <option name="drilldown">none</option>
+        <format type="color" field="status">
+          <colorPalette type="map">{"Current":"#65A637","Delayed":"#F7BC38","Stale":"#D93F3C"}</colorPalette>
+        </format>
+      </table>
+    </panel>
+  </row>
+</dashboard>
