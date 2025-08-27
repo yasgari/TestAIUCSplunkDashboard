@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise UC Health Monitor - Splunk App</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+            color: white;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 800px;
+            padding: 40px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 48px;
+            margin-bottom: 20px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .subtitle {
+            font-size: 18px;
+            margin-bottom: 40px;
+            opacity: 0.9;
+            line-height: 1.6;
+        }
+
+        .preview-button {
+            display: inline-block;
+            background: white;
+            color: #1e3a8a;
+            padding: 15px 30px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 18px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin: 10px;
+        }
+
+        .preview-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        .features {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 50px;
+            text-align: left;
+        }
+
+        .feature {
+            background: rgba(255,255,255,0.1);
+            padding: 20px;
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+        }
+
+        .feature h3 {
+            margin-bottom: 10px;
+            color: #60a5fa;
+        }
+
+        .feature p {
+            opacity: 0.9;
+            line-height: 1.5;
+        }
+
+        .tech-stack {
+            margin-top: 40px;
+            padding: 20px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+        }
+
+        .tech-icons {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .tech-icon {
+            background: white;
+            color: #1e3a8a;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Enterprise UC Health Monitor</h1>
+        <p class="subtitle">
+            FedRAMP-compliant unified communications health monitoring solution for Splunk Enterprise.<br>
+            Provides real-time visibility across Microsoft Teams, Cisco Webex, ThousandEyes, and CUCM platforms.
+        </p>
+
+        <a href="dashboard_preview.html" class="preview-button">
+            📊 View Dashboard Preview
+        </a>
+
+        <div class="features">
+            <div class="feature">
+                <h3>🔒 FedRAMP Compliant</h3>
+                <p>Integrates with Microsoft Teams GCC High, Webex Government Cloud, and other FedRAMP-authorized services for secure government communications monitoring.</p>
+            </div>
+            
+            <div class="feature">
+                <h3>📱 Unified Monitoring</h3>
+                <p>Single dashboard view across all UC platforms with real-time health scoring, performance metrics, and automated correlation analysis.</p>
+            </div>
+            
+            <div class="feature">
+                <h3>🚨 Intelligent Alerting</h3>
+                <p>Automated threshold-based alerts with cross-platform correlation for rapid incident detection and root cause analysis.</p>
+            </div>
+            
+            <div class="feature">
+                <h3>📊 Advanced Analytics</h3>
+                <p>Call quality analytics, meeting performance tracking, network visibility metrics, and comprehensive compliance reporting.</p>
+            </div>
+        </div>
+
+        <div class="tech-stack">
+            <h3 style="text-align: center; margin-bottom: 20px;">Integrated Platforms</h3>
+            <div class="tech-icons">
+                <span class="tech-icon">Microsoft Teams</span>
+                <span class="tech-icon">Cisco Webex</span>
+                <span class="tech-icon">ThousandEyes</span>
+                <span class="tech-icon">Cisco CUCM</span>
+                <span class="tech-icon">Splunk Enterprise</span>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
